@@ -166,7 +166,22 @@ class CoordinateInputTest {
         assertEquals("Nhập tay", PlaceSource.MANUAL.labelVi)
         assertEquals("Từ link", PlaceSource.LINK.labelVi)
         assertEquals("Tìm theo tên", PlaceSource.GEOCODER.labelVi)
+        assertEquals("Vị trí hiện tại", PlaceSource.CURRENT.labelVi)
         assertTrue(PlaceSource.entries.none { it.labelVi == it.name })
+    }
+
+    @Test
+    fun `current location source survives json roundtrip`() {
+        val place = Place(
+            name = "Vị trí hiện tại",
+            lat = 10.7769,
+            lon = 106.7009,
+            source = PlaceSource.CURRENT,
+        )
+        val back = Place.fromJson(place.toJson())
+        assertEquals(PlaceSource.CURRENT, back.source)
+        assertEquals(place.lat, back.lat, 0.0)
+        assertEquals(place.lon, back.lon, 0.0)
     }
 }
 

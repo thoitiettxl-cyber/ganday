@@ -110,6 +110,7 @@ fun GanDayApp(
     var detailPlace by remember { mutableStateOf<Place?>(null) }
     var deleteConfirm by remember { mutableStateOf<Place?>(null) }
     var destinationId by remember { mutableStateOf<String?>(null) }
+    var listScrollReset by remember { mutableIntStateOf(0) }
     var importPreview by remember { mutableStateOf<Pair<List<Place>, String>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -265,7 +266,48 @@ fun GanDayApp(
             addState = AddUiState.Idle
             prefillInput = ""
             selectedTab = 0
+            listScrollReset++
             Toast.makeText(context, "Đã lưu ${place.name}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun saveCurrentLocation() {
+        if (!locationGranted) {
+            permissionLauncher.launch(
+                arrayOf(
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+            addState = AddUiState.Error("Cần quyền vị trí để lưu vị trí hiện tại — cấp quyền rồi bấm lại")
+            return
+        }
+        if (!gpsOn) {
+            addState = AddUiState.Error("Định vị đang tắt — bật GPS rồi bấm lại")
+            return
+        }
+        addState = AddUiState.Locating
+        scope.launch {
+            val fix = LocationProvider.freshLocation(context)
+            if (fix == null) {
+                addState = AddUiState.Error("Chưa lấy được vị trí chính xác — thử lại ở nơi thoáng hơn hoặc nhập tay")
+                return@launch
+            }
+            here = fix
+            val reverse = withTimeoutOrNull(4_000L) { resolver.reverseGeocode(fix.lat, fix.lon) }
+            val name = reverse?.first?.takeIf { it.isNotBlank() } ?: "Vị trí hiện tại"
+            val place = Place(
+                id = UUID.randomUUID().toString(),
+                name = name,
+                address = reverse?.second.orEmpty(),
+                lat = fix.lat,
+                lon = fix.lon,
+                source = PlaceSource.CURRENT,
+                fetchedAt = System.currentTimeMillis(),
+                createdAt = System.currentTimeMillis(),
+            )
+            addState = AddUiState.Idle
+            insertPlace(place)
         }
     }
 
@@ -370,6 +412,7 @@ fun GanDayApp(
                                 selectedTab = 1
                                 addState = AddUiState.Idle
                             },
+                            scrollToTopKey = listScrollReset,
                         )
                         1 -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                             AddPlaceScreen(
@@ -391,6 +434,7 @@ fun GanDayApp(
                                         ),
                                     )
                                 },
+                                onUseCurrentLocation = { saveCurrentLocation() },
                                 onConfirm = { place -> insertPlace(place) },
                                 onCancelConfirm = { addState = AddUiState.Idle },
                                 onViewOnMaps = { place -> viewOnMaps(place) },

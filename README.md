@@ -12,19 +12,19 @@ GanDay is a lightweight Android app for keeping a personal list of places (food,
 
 ## Download
 
-**[Download GanDay v1.3.1 APK](https://github.com/thoitiettxl-cyber/ganday/releases/download/v1.3.1/ganday-v1.3.1-release.apk)** · [Release notes](https://github.com/thoitiettxl-cyber/ganday/releases/tag/v1.3.1)
+**[Download GanDay v1.3.2 APK](https://github.com/thoitiettxl-cyber/ganday/releases/download/v1.3.2/ganday-v1.3.2-release.apk)** · [Release notes](https://github.com/thoitiettxl-cyber/ganday/releases/tag/v1.3.2)
 
 - Package: `com.ganday.app`
-- Version: `1.3.1` (`versionCode 3`)
+- Version: `1.3.2` (`versionCode 4`)
 - Minimum Android: Android 13 (API 33)
 - Target SDK: 36
-- SHA-256: `dfefbfa6ab3cae8aac46c6620058c8e8245054e5171eedcf820f55668d2d46f2`
+- SHA-256: `1fdaac6c8079f10de58097ba6a139967f9e6e9339b6c2857e135a8cab87041ad`
 
 ```bash
-adb install -r release/ganday-v1.3.1-release.apk
+adb install -r release/ganday-v1.3.2-release.apk
 ```
 
-The release APK is signed with the same key as v1.0–v1.3, so installing it over an existing copy keeps saved places.
+The release APK is signed with the same key as v1.0–v1.3.1, so installing it over an existing copy keeps saved places.
 
 ## Screenshots
 
@@ -55,11 +55,11 @@ Choose one destination, then turn on **Cùng tuyến** (Same Route). The app kee
 
 This avoids the classic failure where a short trip to a destination 337 m away picks up a place 344 m sideways and turns an 821 m journey into a 2.4× detour.
 
-### Add places — GPS-biased search, links, and manual coordinates
+### Add places — GPS-biased search, current location, links, and manual coordinates
 
-<img src="docs/screenshots/search-nearby.png" width="420" alt="Searching Chè returns nearby places with distance">
+<img src="docs/screenshots/add-current-location.png" width="420" alt="Add screen with the Send your current location button">
 
-You can add a place in three ways:
+You can add a place in four ways:
 
 1. **Paste or share a Google Maps link** — coordinates are extracted directly; short links are followed.
 2. **Search by name** — search is biased to your current GPS location:
@@ -67,9 +67,14 @@ You can add a place in three ways:
    - if there is still no match, falls back only within the same country as your current location
    - results are sorted nearest-first and show **“Cách bạn …”** (distance from you)
    - searching a generic Vietnamese name such as *“Chè”* no longer jumps to a same-named town in Switzerland
-3. **Enter coordinates manually** — both `10,77` and `10.77` are accepted, with separate error messages for latitude and longitude.
+3. **Tap “Gửi vị trí hiện tại của bạn”** — one-tap save for the place you are standing in:
+   - requests a fresh high-accuracy location from the fused provider (no stale last-known shortcut)
+   - reverse-geocodes the street/place name and address in Vietnamese
+   - saves immediately with the exact GPS coordinates, then jumps the list to the new card at the top
+   - ideal for discovering a great restaurant while out and wanting to remember it on the spot
+4. **Enter coordinates manually** — both `10,77` and `10.77` are accepted, with separate error messages for latitude and longitude.
 
-Every path — link, search result, share intent, or manual entry — goes through an editable confirmation screen showing name, address, coordinates, source, and a **Xem trên Maps** (View on Maps) button before anything is saved.
+Link, search result, share intent, and manual entry go through an editable confirmation screen showing name, address, coordinates, source, and a **Xem trên Maps** (View on Maps) button before anything is saved. The current-location option saves directly in one tap.
 
 ### Place details and safe delete
 
@@ -87,6 +92,7 @@ Sheets and dialogs use an opaque surface so text behind them is never readable t
 - **Same Route corridor** with live total distance and per-stop checkboxes
 - **Google Maps hand-off**: motor navigation (`google.navigation:`), car, walking, and **Xem trên Maps**
 - **Add/edit/delete places** with duplicate detection and undo snackbar for visited state
+- **One-tap current location save**: high-accuracy GPS fix, reverse-geocoded address, jumps to the new place at the top of the list
 - **Export/import JSON** through the Android file picker (on release builds, including R8)
 - **Local-only storage** with Room; no account, no backend, no analytics
 - **Vietnamese interface** with dark and light themes, glass effects, and a built-in help dialog (**Cách dùng**)
@@ -128,16 +134,17 @@ export ORCA_ANDROID_KEY_PASSWORD=...
 
 Verified for this release:
 
-- `:app:testDebugUnitTest` — **88 tests, 0 failures**
+- `:app:testDebugUnitTest` — **89 tests, 0 failures**
 - `:app:lintDebug` — **0 errors**
 - `:app:assembleRelease` — R8 minification enabled, APK signed and verified with `apksigner`
-- Release upgrade test: installed v1.2, saved a place through the UI, installed v1.3.1 with `adb install -r`, exported JSON before/after — same ID, coordinates, and fields
+- Release upgrade test: installed v1.2, saved a place through the UI, installed v1.3.1 with `adb install -r`, exported JSON before/after — same ID, coordinates, and fields; v1.3.2 installed in place over v1.3.1 kept all saved places
+- Current-location test on emulator: one tap saved exact coordinates with source `CURRENT`, reverse-geocoded street name, and appeared at the top of the nearest-first list
 
 ## Tech stack
 
 - Kotlin 2.4 + Jetpack Compose (BOM 2025.12.01) + Material 3
 - Room for places, DataStore for settings
-- Play Services Location (`FusedLocationProviderClient`) with `LocationManager` last-known fallback
+- Play Services Location (`FusedLocationProviderClient`): continuous high-accuracy updates, `getCurrentLocation(PRIORITY_HIGH_ACCURACY)` for one-tap current location, plus `LocationManager` last-known fallback for search biasing
 - `miuix-blur` `0.9.4-rc01` for the liquid-glass navigation bar
 - Vendored `Lens.kt` adapted from [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (credit retained in source)
 - Min SDK 33, target SDK 36, compile SDK 37
@@ -149,7 +156,7 @@ app/src/main/java/com/ganday/app/
 ├── Geo.kt                 # haversine distance, bearings, corridor projection
 ├── Place.kt               # Room entity, DAO, JSON import/export, coordinate parsing
 ├── PlaceResolver.kt       # GPS-biased name search, URL parsing, Nominatim fallback
-├── LocationProvider.kt    # fused location updates + quick last-known fix
+├── LocationProvider.kt    # fused updates, fresh high-accuracy fix, quick last-known fallback
 ├── MainActivity.kt        # app state, tabs, share intent, navigation intents
 ├── Screens.kt             # list, filters, add form, manual entry, settings
 ├── DetailSheet.kt         # place detail bottom sheet, travel modes, actions

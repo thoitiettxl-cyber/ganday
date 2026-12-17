@@ -23,6 +23,7 @@ enum class PlaceSource(val labelVi: String) {
     GEOCODER("Tìm theo tên"),
     NOMINATIM("Tìm theo tên"),
     MANUAL("Nhập tay"),
+    CURRENT("Vị trí hiện tại"),
 }
 
 enum class PlaceCategory(val labelVi: String) {

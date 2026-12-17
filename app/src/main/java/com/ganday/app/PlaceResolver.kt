@@ -261,6 +261,20 @@ class PlaceResolver(private val context: Context) {
             }.getOrElse { emptyList() }
         }
 
+    /** Reverse geocode to (name, address); name may be blank if OSM has no named feature. */
+    suspend fun reverseGeocode(lat: Double, lon: Double): Pair<String, String>? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val url = "https://nominatim.openstreetmap.org/reverse?lat=$lat&lon=$lon" +
+                    "&format=jsonv2&addressdetails=1&zoom=18&accept-language=vi"
+                val obj = JSONObject(httpGet(url))
+                val display = obj.optString("display_name").takeIf { it.isNotBlank() }
+                    ?: return@runCatching null
+                val name = obj.optString("name").takeIf { it.isNotBlank() }.orEmpty()
+                name to display
+            }.getOrNull()
+        }
+
     private suspend fun reverseGeocodeName(lat: Double, lon: Double): String? =
         withContext(Dispatchers.IO) {
             runCatching {

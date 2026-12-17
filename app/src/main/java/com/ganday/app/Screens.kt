@@ -165,6 +165,7 @@ fun PlaceListScreen(
     destination: Place?,
     onClearDestination: () -> Unit,
     onAddPlace: () -> Unit = {},
+    scrollToTopKey: Int = 0,
 ) {
     var directionFilter by remember { mutableStateOf<Direction8?>(null) }
     var categoryFilter by remember { mutableStateOf<PlaceCategory?>(null) }
@@ -187,6 +188,21 @@ fun PlaceListScreen(
         if (filtersCollapsed != collapsed) filtersCollapsed = collapsed
     }
 
+    var handledScrollKey by remember { mutableStateOf(0) }
+    var baselinePlaceCount by remember { mutableStateOf(places.size) }
+    LaunchedEffect(scrollToTopKey, places.size) {
+        val keyChanged = scrollToTopKey != handledScrollKey
+        val grewAfterKey = handledScrollKey > 0 && places.size > baselinePlaceCount
+        if (keyChanged || grewAfterKey) {
+            handledScrollKey = scrollToTopKey
+            baselinePlaceCount = places.size
+            listState.scrollToItem(0)
+            filtersCollapsed = false
+        } else {
+            baselinePlaceCount = places.size
+        }
+    }
+
     if (showHelp) {
         GlassDialog(
             title = "Cách dùng",
@@ -194,7 +210,7 @@ fun PlaceListScreen(
                 "• Hướng (Bắc, Đông…): lọc các điểm cùng một hướng để đi một lèo.\n" +
                 "• Cùng tuyến: mở một địa điểm → Đặt làm đích → bật Cùng tuyến để lọc quán dọc đường. Bỏ tích điểm không muốn ghé.\n" +
                 "• Đã đi: điểm đã đi được ẩn mặc định; bấm “Hiện điểm đã đi” để xem lại.\n" +
-                "• Thêm: dán link Google Maps, gõ tên quán hoặc nhập toạ độ tay; luôn xác nhận trước khi lưu.",
+                "• Thêm: dán link Google Maps, gõ tên quán, nhập toạ độ tay hoặc bấm “Gửi vị trí hiện tại của bạn” để lưu ngay chỗ đang đứng.",
             confirmLabel = "Đã hiểu",
             onConfirm = { showHelp = false },
             onDismiss = { showHelp = false },
@@ -914,6 +930,7 @@ private fun PlaceCard(
 sealed interface AddUiState {
     data object Idle : AddUiState
     data object Searching : AddUiState
+    data object Locating : AddUiState
     data class CandidatesFound(val candidates: List<ResolvedPlace>) : AddUiState
     data class Confirm(val place: Place) : AddUiState
     data class Error(val messageVi: String) : AddUiState
@@ -927,6 +944,7 @@ fun AddPlaceScreen(
     onSearch: (String) -> Unit,
     onPickCandidate: (ResolvedPlace) -> Unit,
     onManualEntry: (name: String, lat: Double, lon: Double) -> Unit,
+    onUseCurrentLocation: () -> Unit,
     onConfirm: (Place) -> Unit,
     onCancelConfirm: () -> Unit,
     onViewOnMaps: (Place) -> Unit,
@@ -960,7 +978,7 @@ fun AddPlaceScreen(
         }
 
         Text(
-            text = "Dán link Google Maps, chia sẻ link vào app, gõ tên quán hoặc nhập toạ độ tay. Bạn luôn xem lại và xác nhận trước khi lưu.",
+            text = "Dán link Google Maps, chia sẻ link vào app, gõ tên quán, gửi vị trí hiện tại hoặc nhập toạ độ tay.",
             style = MaterialTheme.typography.bodyMedium,
             color = onSurface.copy(alpha = 0.85f),
         )
@@ -988,7 +1006,7 @@ fun AddPlaceScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 onClick = { onSearch(input) },
-                enabled = input.isNotBlank() && state !is AddUiState.Searching,
+                enabled = input.isNotBlank() && state !is AddUiState.Searching && state !is AddUiState.Locating,
                 modifier = Modifier.weight(1f),
             ) {
                 Text("Tìm địa điểm")
@@ -1003,6 +1021,30 @@ fun AddPlaceScreen(
                 Text(if (manualMode) "Ẩn nhập tay" else "Nhập tay")
             }
         }
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = onUseCurrentLocation,
+            enabled = state !is AddUiState.Searching && state !is AddUiState.Locating,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                contentColor = MaterialTheme.colorScheme.primary,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                Icons.Filled.LocationOn,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Gửi vị trí hiện tại của bạn")
+        }
+        Text(
+            text = "Lấy GPS độ chính xác cao tại chỗ rồi lưu ngay vào danh sách.",
+            style = MaterialTheme.typography.bodySmall,
+            color = onSurface.copy(alpha = 0.75f),
+            modifier = Modifier.padding(top = 4.dp),
+        )
         Spacer(Modifier.height(12.dp))
 
         if (manualMode) {
@@ -1016,6 +1058,13 @@ fun AddPlaceScreen(
                     CircularProgressIndicator(modifier = Modifier.size(22.dp))
                     Spacer(Modifier.size(10.dp))
                     Text("Đang tìm…", color = onSurface)
+                }
+            }
+            is AddUiState.Locating -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.size(10.dp))
+                    Text("Đang lấy vị trí chính xác…", color = onSurface)
                 }
             }
             is AddUiState.Error -> {
@@ -1325,7 +1374,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "1. Tab Thêm: dán link Google Maps, gõ tên quán hoặc nhập toạ độ tay; xem lại màn xác nhận rồi lưu.\n" +
+                    "1. Tab Thêm: dán link Google Maps, gõ tên quán, nhập toạ độ tay; hoặc bấm “Gửi vị trí hiện tại của bạn” để lấy GPS chính xác và lưu ngay.\n" +
                         "2. Tab Gần Đây: danh sách xếp theo khoảng cách từ chỗ bạn đứng; chạm thẻ để xem chi tiết hoặc chỉ đường.\n" +
                         "3. Cùng tuyến: mở một địa điểm → Đặt làm đích → bật Cùng tuyến để lọc quán dọc đường, bỏ tích điểm không muốn ghé.\n" +
                         "4. Hướng (Bắc, Đông…): lọc các điểm cùng một hướng để đi một lèo.\n" +
