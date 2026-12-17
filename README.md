@@ -12,7 +12,7 @@ GanDay is a lightweight Android app for keeping a personal list of places (food,
 
 ## Download
 
-**[Download GanDay v1.3.1 APK](release/ganday-v1.3.1-release.apk)**
+**[Download GanDay v1.3.1 APK](https://github.com/thoitiettxl-cyber/ganday/releases/download/v1.3.1/ganday-v1.3.1-release.apk)** · [Release notes](https://github.com/thoitiettxl-cyber/ganday/releases/tag/v1.3.1)
 
 - Package: `com.ganday.app`
 - Version: `1.3.1` (`versionCode 3`)
