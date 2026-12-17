@@ -1,0 +1,21 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+app/build/
+
+# Local Android configuration
+local.properties
+
+# IDE
+.idea/
+*.iml
+captures/
+
+# Signing material
+*.keystore
+*.jks
+*.p12
+
+# OS
+.DS_Store
